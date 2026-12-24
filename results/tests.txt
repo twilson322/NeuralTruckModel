@@ -1,0 +1,10 @@
+Test Summary: | Pass  Total  Time
+Truck         |    8      8  1.9s
+Test Summary: | Pass  Total  Time
+Road          |    4      4  1.0s
+Test Summary: | Pass  Total  Time
+Learning      |    7      7  5.9s
+Test Summary: | Pass  Total  Time
+Bounds        |    2      2  1.5s
+Test Summary: | Pass  Total  Time
+Guard         |    2      2  0.3s

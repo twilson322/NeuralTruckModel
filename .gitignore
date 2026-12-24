@@ -1,0 +1,4 @@
+results/learned.jls
+Manifest.toml
+__pycache__/
+# raw_data is never part of this repository
