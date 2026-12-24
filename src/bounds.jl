@@ -14,13 +14,14 @@ end
 
 """
 Looks ahead along the road for several pedal plans at once, one column of `pushes` each. The driver
-keeps steering along the road.
+keeps steering along the road. `load` holds the inputs of the network for the load.
 """
-function foresee(ensemble::Ensemble, road::Road, spot::Spot, seen, pushes)
+function foresee(ensemble::Ensemble, road::Road, spot::Spot, seen, pushes, load)
     count, plans = size(pushes)
     sum_, squares = zeros(count, plans), zeros(count, plans)
     states, before = zeros(SEEN, plans), zeros(SEEN, plans)
     commands, transfer = zeros(COMMANDS, plans), zeros(plans)
+    commands[3:4, :] .= load
     spots = fill(spot, plans)
     for network in ensemble.networks
         scratch = Scratch(network, plans)
@@ -64,7 +65,7 @@ function errors_and_spread(ensemble, check::Check)
     last = check.first + HORIZON - 1
     outlook = foresee(
         ensemble, check.road, check.drive.spots[check.first], recording.states[:, check.first],
-        recording.commands[2:2, check.first:last]',
+        recording.commands[2:2, check.first:last]', recording.commands[3:4, check.first],
     )
     truth = check.drive.transfer[(check.first + 1):(last + 1)]
     return vec(outlook.transfer) .- truth, vec(outlook.spread)

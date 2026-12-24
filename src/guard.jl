@@ -18,8 +18,8 @@ struct Learned <: Foresight
     bounds::Bounds
 end
 
-function expect(foresight::Learned, road, spot, seen, pushes, factor)
-    outlook = foresee(foresight.ensemble, road, spot, seen, pushes)
+function expect(foresight::Learned, road, spot, seen, pushes, load, factor)
+    outlook = foresee(foresight.ensemble, road, spot, seen, pushes, load_inputs(load))
     miss = foresight.bounds.usual_miss
     return abs.(outlook.transfer) .+ factor .* hypot.(miss, outlook.spread)
 end
@@ -37,7 +37,7 @@ function Textbook(truck::Truck)
     return Textbook(2 * height / truck.track)
 end
 
-function expect(foresight::Textbook, road, spot, seen, pushes, factor)
+function expect(foresight::Textbook, road, spot, seen, pushes, load, factor)
     transfer = zeros(size(pushes))
     for plan in axes(pushes, 2)
         speed, along = seen[SPEED], spot.along
@@ -51,41 +51,37 @@ function expect(foresight::Textbook, road, spot, seen, pushes, factor)
     return transfer
 end
 
-"What the guard saw at one moment, and what it did."
-struct Moment
-    seen::Vector{Float64}
-    spot::Spot
-    push::Float64
-    transfer::Float64
-end
-
 """
-Picks the pedal. With `learning` above 0 it checks its own past predictions while it drives, and
-widens or narrows its bounds until they hold as often as they should.
+Picks the pedal. It plans for a high load at first, and finds out while driving how high the load
+is. A `fixed` load switches that off.
 """
-mutable struct Guard{F<:Foresight}
+struct Guard{F<:Foresight}
     foresight::F
     road::Road
+    belief::Belief
+    fixed::Union{Nothing,Load}
     factor::Float64
-    learning::Float64
-    past::Vector{Moment}
+    watched::Vector{NTuple{3,Vector{Float64}}} # seen, commands, and roll and load transfer now
 end
 
-Guard(foresight, road; factor=0.0, learning=0.0) = Guard(foresight, road, factor, learning, Moment[])
+Guard(foresight, road, mass; fixed=nothing, factor=0.0) =
+    Guard(foresight, road, Belief(mass), fixed, factor, NTuple{3,Vector{Float64}}[])
 
-const LOOK_BACK = 20 # steps
+const WATCH = 10 # steps between two looks at the load
 
 function (guard::Guard)(seen, spot, transfer)
-    push = choose_push(guard, seen, spot)
-    if guard.learning > 0
-        push!(guard.past, Moment(seen, spot, push, transfer))
-        learn_from_the_past!(guard)
+    load = something(guard.fixed, cautious(guard.belief))
+    steer = steer_along(guard.road, spot, seen[SPEED])
+    push = choose_push(guard, seen, spot, load)
+    if isnothing(guard.fixed)
+        push!(guard.watched, (seen, [steer, push], [seen[ROLL], transfer]))
+        length(guard.watched) > WATCH && look_at_the_load!(guard)
     end
-    return steer_along(guard.road, spot, seen[SPEED]), push
+    return steer, push, load
 end
 
-function choose_push(guard::Guard, seen, spot)
-    expected = expect(guard.foresight, guard.road, spot, seen, plans(), guard.factor)
+function choose_push(guard::Guard, seen, spot, load)
+    expected = expect(guard.foresight, guard.road, spot, seen, plans(), load, guard.factor)
     for (plan, push) in enumerate(PEDALS)
         too_fast = push > 0 && seen[SPEED] + push * COMMITTED * STEP > TOP_SPEED
         too_fast || maximum(view(expected, :, plan)) > LIMIT || return push
@@ -93,20 +89,35 @@ function choose_push(guard::Guard, seen, spot)
     return PEDALS[end]
 end
 
-const WANTED_MISSES = 0.05
+"""
+Miss of the network over a second that says nothing about the load, for the roll in rad and for the
+load transfer. Several times its usual miss, because the same small error comes back all the time.
+"""
+const SURPRISES = [0.014, 0.1]
 
-"Adaptive conformal inference: every miss widens the bounds, and every hit narrows them a little."
-function learn_from_the_past!(guard::Guard{Learned})
-    length(guard.past) > LOOK_BACK || return
-    length(guard.past) > LOOK_BACK + 1 && popfirst!(guard.past)
-    (; ensemble, bounds) = guard.foresight
-    (; seen, spot) = guard.past[1]
-    pushes = [moment.push for moment in guard.past[1:LOOK_BACK]]
-    outlook = foresee(ensemble, guard.road, spot, seen, reshape(pushes, :, 1))
-    truth = [moment.transfer for moment in guard.past[2:end]]
-    miss = view(bounds.usual_miss, 1:LOOK_BACK)
-    score = worst_score(miss, (vec(outlook.transfer) .- truth, vec(outlook.spread)))
-    guard.factor = adjusted(guard.factor, score > guard.factor, guard.learning)
+"""
+Drives the last second again on the network, once for every height the load could have. Heights that
+explain what the sensors saw gain weight.
+"""
+function look_at_the_load!(guard::Guard)
+    (; belief, watched) = guard
+    (; networks, scales) = guard.foresight.ensemble
+    network = first(networks)
+    count = length(belief.heights)
+    states = repeat(watched[1][1], 1, count)
+    commands = zeros(COMMANDS, count)
+    for (k, height) in enumerate(belief.heights)
+        commands[3:4, k] = load_inputs(Load(belief.mass, height))
+    end
+    transfer, scratch = zeros(count), Scratch(network, count)
+    for step in 1:WATCH
+        commands[1:2, :] .= watched[step][2]
+        predict!(states, transfer, scratch, network, scales, commands)
+        roll_seen, transfer_seen = watched[step + 1][3]
+        for k in 1:count
+            misses = [states[ROLL, k] - roll_seen, transfer[k] - transfer_seen] ./ SURPRISES
+            belief.evidence[k] -= 0.5 * sum(abs2, misses) / WATCH
+        end
+    end
+    deleteat!(watched, 1:WATCH)
 end
-
-adjusted(factor, missed, learning) = factor * exp(learning * (missed - WANTED_MISSES))

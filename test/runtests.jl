@@ -1,4 +1,4 @@
-using LinearAlgebra, NeuralTruck, Random, Statistics, Test
+using LinearAlgebra, NeuralTruck, OrdinaryDiffEqTsit5, Random, Statistics, Test
 
 const T = NeuralTruck
 
@@ -44,6 +44,17 @@ end
         @test transfer ≈ side * T.Textbook(stiff).share_per_g rtol = 0.03
     end
 
+    @testset "Its own integrator agrees with a precise one" begin
+        start = T.standing_start(18.0)
+        slope(state, _, _) = T.motion(truck, state, 0.03, -0.5).change
+        precise = solve(ODEProblem(slope, start, (0.0, 3.0)), Tsit5(); reltol=1e-10, abstol=1e-10)
+        mine = start
+        for _ in 1:30
+            mine, _ = T.drive_on(truck, mine, 0.03, -0.5)
+        end
+        @test mine ≈ precise.u[end] rtol = 1e-6
+    end
+
     @testset "It tips over when it turns too hard" begin
         state = T.standing_start(22.0)
         for _ in 1:80
@@ -71,7 +82,9 @@ end
 
     @testset "The driver stays in the lane" begin
         road = T.random_road(Xoshiro(4))
-        steady(seen, spot, _) = (T.steer_along(road, spot, seen[T.SPEED]), 0.5 * (9 - seen[T.SPEED]))
+        load = T.Load(22_500.0, 2.1)
+        steady(seen, spot, _) =
+            (T.steer_along(road, spot, seen[T.SPEED]), 0.5 * (9 - seen[T.SPEED]), load)
         drive = T.drive(Xoshiro(5), T.Truck(), road, steady; speed=9.0, most_seconds=100.0)
         @test maximum(abs(spot.aside) for spot in drive.spots) < 0.6
     end
@@ -147,23 +160,49 @@ end
         end
         @test mean(shares) ≈ 0.9 atol = 0.02
     end
+end
 
-    @testset "Learning while driving reaches the wanted share of misses" begin
-        rng = Xoshiro(3)
-        factor, misses = 1.0, 0
-        for _ in 1:20_000
-            missed = abs(randn(rng)) > factor
-            misses += missed
-            factor = T.adjusted(factor, missed, 0.05)
+"A network that is right about everything except what the load changes: a higher load leans more."
+function leaning_network()
+    network = T.random_network(Xoshiro(5), [T.SEEN + T.COMMANDS, 4, T.SEEN + 1])
+    foreach(values -> values .= 0, T.parameters(network))
+    network.weights[1][1, T.SEEN + 4] = 0.1 # only the height of the load counts
+    network.weights[2][end, 1] = 1.0        # and it moves the load transfer
+    return network
+end
+
+@testset "Load" begin
+    @testset "A higher load tips the truck sooner" begin
+        transfer(height) = steady_turn(T.loaded(T.Truck(), T.Load(26_000.0, height)), 0.03)[2]
+        @test transfer(1.7) < transfer(2.1) < transfer(2.5)
+    end
+
+    @testset "At first the guard plans for a high load" begin
+        belief = T.Belief(26_000.0)
+        @test T.best_guess(belief).height ≈ mean(T.LOAD_HEIGHTS)
+        @test T.cautious(belief).height == last(T.LOAD_HEIGHTS)
+    end
+
+    @testset "It finds the height that explains what it saw" begin
+        ones_ = ones(T.SEEN)
+        scales = T.Scales(zeros(T.SEEN), ones_, ones(T.COMMANDS), ones_)
+        ensemble = T.Ensemble([leaning_network()], scales)
+        guard = T.Guard(T.Learned(ensemble, T.Bounds(zeros(T.HORIZON), 0.0)), T.Road(zeros(500)), 26_000.0)
+        transfer = tanh(0.1 * (2.4 - 2.1) / 0.3) # what the network says for 2.4 m
+        for _ in 1:40
+            append!(guard.watched, [(zeros(T.SEEN), zeros(2), [0.0, transfer]) for _ in 1:(T.WATCH + 1)])
+            T.look_at_the_load!(guard)
+            empty!(guard.watched)
         end
-        @test misses / 20_000 ≈ T.WANTED_MISSES atol = 0.005
+        @test T.best_guess(guard.belief).height ≈ 2.4 atol = 0.05
+        @test T.cautious(guard.belief).height > 2.4
     end
 end
 
 @testset "Guard" begin
     truck = T.Truck()
     road = T.Road([zeros(150); T.bend(60.0, 1.5, 30.0); zeros(150)])
-    guard = T.Guard(T.Textbook(truck), road)
+    guard = T.Guard(T.Textbook(truck), road, 26_000.0; fixed=T.Load(26_000.0, 2.1))
     seen = [20.0; zeros(T.SEEN - 1)]
     @test guard(seen, T.Spot(0.0, 0.0, 0.0), 0.0)[2] == maximum(T.PEDALS)
     @test guard(seen, T.Spot(150.0, 0.0, 0.0), 0.0)[2] < 0

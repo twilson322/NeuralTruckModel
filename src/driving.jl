@@ -20,7 +20,7 @@ duration(drive::Drive) = STEP * steps(drive.recording)
 
 """
 Drives along a road until its end, or until the truck tips over. `choose` gets what the sensors see
-now and gives the steering and pedal commands.
+now and gives the steering, the pedal, and the load that it reckons with.
 """
 function drive(rng, truck::Truck, road::Road, choose; speed=15.0, most_seconds=200.0)
     state = standing_start(speed)
@@ -31,8 +31,8 @@ function drive(rng, truck::Truck, road::Road, choose; speed=15.0, most_seconds=2
     commands = Vector{Vector{Float64}}()
     finished = false
     while !has_tipped(state) && !finished && length(commands) < most_seconds / STEP
-        steer, push = choose(seen[end], spot, sensed[end])
-        push!(commands, [steer, push])
+        steer, push, load = choose(seen[end], spot, sensed[end])
+        push!(commands, [steer; push; load_inputs(load)])
         next, transfer = drive_on(truck, state, steer, push)
         middle(place) = 0.5 * (state[place] + next[place])
         spot = move(road, spot, middle(SPEED), middle(SIDE_SPEED), middle(YAW_RATE))
@@ -55,26 +55,30 @@ const MOST_BRAKE = -3.5
 A driver who aims for a random load transfer in every bend, sometimes too much, and never holds the
 wheel quite still. That gives recordings of all kinds of driving.
 """
-function bold_driver(rng, road::Road)
+function bold_driver(rng, road::Road, load::Load)
     daring = 0.15 + 0.85 * rand(rng)
+    # Side acceleration that roughly lifts the wheels of this load.
+    at_the_limit = 0.8 * GRAVITY / Textbook(loaded(Truck(), load)).share_per_g
     wander = zeros(2)
     return function (seen, spot, _)
         speed = seen[SPEED]
         # The speed at which the sharpest bend ahead would give the wanted load transfer.
         sharpest = maximum(abs(curvature_at(road, spot.along + ahead)) for ahead in 0:5:60)
-        wanted = min(TOP_SPEED, sqrt(daring * 0.45 * GRAVITY / max(sharpest, 1e-3)))
+        wanted = min(TOP_SPEED, sqrt(daring * at_the_limit / max(sharpest, 1e-3)))
         wander .= 0.9 .* wander .+ [0.006, 0.4] .* randn(rng, 2)
         push = clamp(0.8 * (wanted - speed) + wander[2], MOST_BRAKE, MOST_PUSH)
-        return steer_along(road, spot, speed) + wander[1], push
+        return steer_along(road, spot, speed) + wander[1], push, load
     end
 end
 
-function record_drives(seed, truck::Truck, count; meters=900)
+"Drives with random loads that were weighed and measured before."
+function record_drives(seed, count; meters=900)
     recordings = Vector{Recording}(undef, count)
     Threads.@threads for index in 1:count
         rng = Xoshiro(hash((seed, index)))
-        road = random_road(rng, meters)
-        drive_ = drive(rng, truck, road, bold_driver(rng, road); speed=6 + 16 * rand(rng))
+        road, load = random_road(rng, meters), random_load(rng)
+        driver = bold_driver(rng, road, load)
+        drive_ = drive(rng, loaded(Truck(), load), road, driver; speed=6 + 16 * rand(rng))
         recordings[index] = without_the_tip(drive_)
     end
     return recordings

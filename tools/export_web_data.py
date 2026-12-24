@@ -20,18 +20,18 @@ STUDIES = (
     "guards",
     "loads",
     "less_data",
-    "one_road",
+    "beliefs",
     "timing",
     "page",
 )
 GUARDS = {
-    "textbook": "Textbook formula",
-    "blind": "Network, trusted blindly",
-    "bounds": "Network and band",
-    "learning": "Band that checks itself",
+    "textbook": "Textbook formula, average load",
+    "average": "Network and band, average load",
+    "blind": "Network, finds out the load",
+    "bounds": "Network and band, finds out the load",
+    "told": "Network and band, told the load",
 }
 AHEAD = 19  # place of 2 s in the accuracy study
-HIGH = 3  # place of the higher load that the text is about
 ENOUGH = 1  # place of the data set after which more data does not help
 WEIGHT_DIGITS = 5
 
@@ -57,20 +57,28 @@ def promise_miss(results):
     return max(abs(w - h) for w, h in zip(promises["wanted"], promises["held"], strict=True))
 
 
+def first_failure(results):
+    """The lowest heavy load with which a guard that assumes the average height goes over."""
+    return next(row["height"] for row in results.loads if row["average"]["over_limit"] > 0)
+
+
 def check_claims(results):
-    blind, bounds, textbook = (guard(results, name) for name in ("blind", "bounds", "textbook"))
+    average, blind, bounds, textbook, told = (
+        guard(results, name) for name in ("average", "blind", "bounds", "textbook", "told")
+    )
     require(bounds["over_limit"] == 0, "the guard with bounds now goes over the limit")
-    require(min(blind["over_limit"], textbook["over_limit"]) > 0.9, "the others go over less often")
-    require(abs(bounds["speed"] / blind["speed"] - 1) < 0.03, "the bounds now cost speed")
+    require(min(row["over_limit"] for row in (average, blind)) > 0.03, "the others are safe too")
+    require(textbook["tipped"] > 0.1, "the formula no longer tips the truck")
+    require(abs(bounds["speed"] / told["speed"] - 1) < 0.05, "finding out now costs speed")
     require(promise_miss(results) < 0.055, "the bounds no longer hold what they promise")
     network = results.accuracy["guarded"]["network"][AHEAD]
     require(network < 0.6 * results.accuracy["guarded"]["textbook"][AHEAD], "the formula caught up")
-    high = results.loads[HIGH]
-    require(high["fixed"]["over_limit"] > 0.8, "the fixed bounds cope with a higher load")
     require(
-        high["learning"]["time_over"] < 0.3 * high["fixed"]["time_over"],
-        "checking itself no longer helps",
+        all(row["finds_out"]["over_limit"] == 0 for row in results.loads),
+        "a high load now takes the guard over the limit",
     )
+    require(results.loads[-1]["height"] > max(results.page["load"]["heights"]), "nothing is beyond")
+    require(results.beliefs["above"] > 0.9, "the guard often plans for too little")
     errors = [row["error"] for row in results.less_data]
     require(errors[ENOUGH] < 0.9 * errors[0], "the smallest data set is already enough")
     require(errors[-1] > 0.9 * errors[ENOUGH], "more data now helps")
@@ -129,33 +137,27 @@ def promises_table(results):
     )
 
 
-def road_chart(results):
-    """Both drives at the same places along the road."""
-    places = list(range(0, 640, 5))
-
-    def at_places(drive):
-        out, index = [], 0
-        for place in places:
-            while index + 1 < len(drive["along"]) and drive["along"][index + 1] < place:
-                index += 1
-            out.append(round(100 * drive["transfer"][index], 1))
-        return out
-
+def beliefs_chart(results):
+    """The height that the guard plans for on three roads, over the first half minute."""
+    rows, step = results.beliefs["rows"], results.beliefs["step"]
+    shown = range(0, round(30 / step), 5)
     return {
         "type": "line",
-        "x": places,
-        "xLabel": "Meters along the road",
-        "yLabel": "Weight moved to one side, %",
-        "digits": 0,
+        "x": [round(k * step, 1) for k in shown],
+        "xLabel": "Seconds of driving",
+        "yLabel": "Height the guard plans for, m",
+        "digits": 2,
         "xDigits": 0,
         "series": [
-            {"name": "Trusted blindly", "y": at_places(results.one_road["blind"])},
-            {"name": "With the band", "y": at_places(results.one_road["bounds"])},
-            {"name": "Limit", "y": [80] * len(places)},
+            {
+                "name": f"Load at {row['height']:.1f} m",
+                "y": [round(row["planned"][k], 3) for k in shown],
+            }
+            for row in rows
         ],
-        "xTicks": [0, 100, 200, 300, 400, 500, 600],
-        "yRange": [0, 100],
-        "yTicks": [0, 20, 40, 60, 80, 100],
+        "xTicks": [0, 5, 10, 15, 20, 25, 30],
+        "yRange": [1.6, 2.7],
+        "yTicks": [1.6, 1.8, 2.0, 2.2, 2.4, 2.6],
     }
 
 
@@ -163,19 +165,16 @@ def loads_table(results):
     return table(
         [
             "Height of the load's center",
-            "Over the limit, fixed band",
-            "Time over it",
-            "Over the limit, checks itself",
-            "Time over it",
+            "Over the limit, assumes average",
+            "Over the limit, finds out",
+            "Speed, finds out",
         ],
         [
             [
-                f"{row['height']:.2f} m",
-                *[
-                    percent(row[kind][value], digits)
-                    for kind in ("fixed", "learning")
-                    for value, digits in (("over_limit", 0), ("time_over", 1))
-                ],
+                f"{row['height']:.1f} m",
+                percent(row["average"]["over_limit"]),
+                percent(row["finds_out"]["over_limit"]),
+                f"{3.6 * row['finds_out']['speed']:.0f} km/h",
             ]
             for row in results.loads
         ],
@@ -203,41 +202,45 @@ def timing_table(results):
     )
 
 
+def speed_cost(results):
+    """How the guard's speed compares with that of one that is told its load, in words."""
+    change = 3.6 * (guard(results, "bounds")["speed"] - guard(results, "told")["speed"])
+    return f"{abs(change):.1f} km/h {'faster' if change > 0 else 'slower'}"
+
+
 def numbers_for_text(results):
-    blind, bounds, textbook = (guard(results, name) for name in ("blind", "bounds", "textbook"))
     accuracy, promises = results.accuracy["guarded"], results.promises
-    change = 3.6 * (bounds["speed"] - blind["speed"])
-    truck = results.page["truck"]
-    high = results.loads[HIGH]
     few, enough, many = (results.less_data[k] for k in (0, ENOUGH, -1))
-    if abs(change) < 0.5:
-        speed_cost = "just as fast"
-    else:
-        speed_cost = f"{abs(change):.0f} km/h {'faster' if change > 0 else 'slower'}"
+    load, beliefs = results.page["load"], results.beliefs
+    over = {name: percent(guard(results, name)["over_limit"]) for name in GUARDS}
     return {
-        "roads": str(bounds["roads"]),
-        "overBounds": percent(bounds["over_limit"]),
-        "overBlind": percent(blind["over_limit"]),
-        "overTextbook": percent(textbook["over_limit"]),
-        "speedBounds": f"{bounds['speed']:.1f}",
-        "speedBlind": f"{blind['speed']:.1f}",
-        "speedTextbook": f"{textbook['speed']:.1f}",
-        "speedCost": speed_cost,
+        "roads": str(guard(results, "bounds")["roads"]),
+        "overBounds": over["bounds"],
+        "overAverage": over["average"],
+        "overBlind": over["blind"],
+        "overTextbook": over["textbook"],
+        "tippedTextbook": percent(guard(results, "textbook")["tipped"]),
+        "speedCost": speed_cost(results),
+        "beliefRoom": f"{100 * beliefs['room']:.0f}",
+        "beliefAbove": percent(beliefs["above"]),
+        "averageFails": f"{first_failure(results):.1f}",
+        "beyond": f"{results.loads[-1]['height']:.1f}",
         "held": percent(promises["used"]),
         "checks": str(promises["checks"]),
+        "whole": str(promises["whole"]),
         "reckless": percent(promises["reckless"]),
+        "promiseMiss": f"{100 * promise_miss(results):.0f}",
         "decision": f"{1000 * results.timing['decision']:.1f}",
         "exact": f"{1000 * results.timing['exact']:.0f}",
         "hours": f"{results.network['hours']:.0f}",
         "networkMiss": f"{100 * accuracy['network'][AHEAD]:.1f}",
         "formulaMiss": f"{100 * accuracy['textbook'][AHEAD]:.1f}",
-        "mass": f"{(truck['tractorMass'] + truck['trailerMass']) / 1000:.1f}",
-        "higherBy": f"{100 * (high['height'] - truck['trailerHeight']):.0f}",
-        "highFixed": percent(high["fixed"]["over_limit"]),
-        "highLearning": percent(high["learning"]["over_limit"]),
+        "lightest": f"{load['masses'][0] / 1000:.0f}",
+        "heaviest": f"{load['masses'][1] / 1000:.0f}",
+        "lowest": f"{load['heights'][0]:g}",
+        "highest": f"{load['heights'][1]:g}",
         "enoughMinutes": f"{60 * enough['hours']:.0f}",
         "enoughMiss": f"{100 * enough['error']:.1f}",
-        "promiseMiss": f"{100 * promise_miss(results):.0f}",
         "manyHours": f"{many['hours']:.0f}",
         "fewMiss": f"{100 * few['error']:.1f}",
         "manyMiss": f"{100 * many['error']:.1f}",
@@ -249,7 +252,7 @@ def scenes(results):
     return {
         "sizes": page["truck"],
         "truck": page["truck"],
-        "higherLoad": page["higher_load"],
+        "load": page["load"],
         "sharePerG": page["share_per_g"],
         "road": [round(bend, 6) for bend in page["road"]],
         "opening": {
@@ -267,7 +270,7 @@ def main(site_folder, registry_path):
         "guards": guards_table(results),
         "accuracy": accuracy_chart(results),
         "promises": promises_table(results),
-        "road": road_chart(results),
+        "beliefs": beliefs_chart(results),
         "loads": loads_table(results),
         "data": data_table(results),
         "timing": timing_table(results),

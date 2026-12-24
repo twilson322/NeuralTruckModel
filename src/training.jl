@@ -1,6 +1,6 @@
 # Learning the truck from recorded drives.
 
-const COMMANDS = 2 # steering and pedal
+const COMMANDS = 4 # steering, pedal, and the mass and height of the load
 
 "What the sensors saw on one drive, one column for every step."
 struct Recording

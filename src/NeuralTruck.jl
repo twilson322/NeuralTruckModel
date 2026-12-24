@@ -8,6 +8,7 @@ using LinearAlgebra, Random, Statistics
 
 include("truck.jl")
 include("road.jl")
+include("load.jl")
 include("network.jl")
 include("training.jl")
 include("driving.jl")
