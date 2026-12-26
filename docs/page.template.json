@@ -96,12 +96,12 @@
    "chart": "@promises",
    "text": [
     "I asked for bands that hold different shares of the forecasts, and counted on {checks} new drives. All of them held as many as promised, within {promiseMiss} points.",
-    "The promise is only for driving like the guard's. Reckless drivers also turn the wheel in ways that nobody can foresee, and there the same band holds only {reckless}."
+    "The promise is only for driving like the guard's. Reckless drivers turn the wheel suddenly. For them the same band holds only {reckless} of the forecasts."
    ]
   },
   {
    "short": "Finding out",
-   "heading": "The Truck Gives the Load Away",
+   "heading": "How the Truck Leans Shows How High the Load Is",
    "chart": "@beliefs",
    "text": [
     "A high load leans further in the same bend. The guard drives the last second again on the network, once for every height the load could have, and keeps the heights that explain what its sensors saw.",
@@ -139,8 +139,8 @@
  "log": [
   {
    "title": "The Guard Stopped the Truck",
-   "symptom": "With the band, the first guard crept along at walking speed.",
-   "cause": "I had measured the band on reckless drives, where some trucks nearly tip and nobody can predict much.",
+   "symptom": "With the band, the first guard drove at walking speed.",
+   "cause": "I had measured the band on reckless drives, where some trucks nearly tip and the forecasts are far off.",
    "fix": "The band now comes from drives by the guard itself, which is what it is used for."
   },
   {
@@ -152,7 +152,7 @@
   {
    "title": "Promises That Fell Short",
    "symptom": "A band that should hold 50% of new forecasts held only 41%.",
-   "cause": "I had set it with 200 drives, which leaves a lot to chance.",
+   "cause": "I had set it with only 200 drives, which is too few.",
    "fix": "With 1600 drives every band holds what it promises, within {promiseMiss} points."
   },
   {
