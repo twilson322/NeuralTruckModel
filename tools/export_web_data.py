@@ -26,10 +26,10 @@ STUDIES = (
 )
 GUARDS = {
     "textbook": "Textbook formula, average load",
-    "average": "Network and band, average load",
-    "blind": "Network, finds out the load",
-    "bounds": "Network and band, finds out the load",
-    "told": "Network and band, told the load",
+    "average": "Network with range, average load",
+    "blind": "Network, estimates the load",
+    "bounds": "Network with range, estimates the load",
+    "told": "Network with range, told the load",
 }
 AHEAD = 19  # place of 2 s in the accuracy study
 ENOUGH = 1  # place of the data set after which more data does not help
@@ -98,11 +98,11 @@ def guards_table(results):
     ]
     return table(
         [
-            "Who picks the speed",
+            "Speed control",
             "Roads over the limit",
             "Time over it",
             "Roads with a side lifted",
-            "Tipped over",
+            "Rolled over",
             "Average speed",
         ],
         rows,
@@ -115,7 +115,7 @@ def accuracy_chart(results):
         "type": "line",
         "x": results.accuracy["seconds"],
         "xLabel": "Seconds ahead",
-        "yLabel": "Average miss, points of load transfer",
+        "yLabel": "Average error, points of load transfer",
         "digits": 1,
         "xDigits": 1,
         "series": [
@@ -129,7 +129,7 @@ def accuracy_chart(results):
 def promises_table(results):
     promises = results.promises
     return table(
-        ["Promised share of forecasts", "Share that held"],
+        ["Target share of predictions", "Share inside the range"],
         [
             [percent(wanted), percent(held, 1)]
             for wanted, held in zip(promises["wanted"], promises["held"], strict=True)
@@ -145,7 +145,7 @@ def beliefs_chart(results):
         "type": "line",
         "x": [round(k * step, 1) for k in shown],
         "xLabel": "Seconds of driving",
-        "yLabel": "Height the guard plans for, m",
+        "yLabel": "Height the controller assumes, m",
         "digits": 2,
         "xDigits": 0,
         "series": [
@@ -166,8 +166,8 @@ def loads_table(results):
         [
             "Height of the load's center",
             "Over the limit, assumes average",
-            "Over the limit, finds out",
-            "Speed, finds out",
+            "Over the limit, estimates",
+            "Speed, estimates",
         ],
         [
             [
@@ -183,7 +183,7 @@ def loads_table(results):
 
 def data_table(results):
     return table(
-        ["Drives", "Minutes", "Average miss over 5 s"],
+        ["Drives", "Minutes", "Average error over 5 s"],
         [
             [str(row["drives"]), f"{60 * row['hours']:.0f}", f"{100 * row['error']:.1f} points"]
             for row in results.less_data

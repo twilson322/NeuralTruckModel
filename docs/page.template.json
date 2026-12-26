@@ -1,196 +1,196 @@
 {
- "summary": "A neural network that learns how a loaded truck leans in bends, and a guard that finds out how high the load is and keeps the truck within its limit on all of {roads} winding roads.",
- "coverAlt": "A truck with an orange cab and a white trailer on a winding road through a petrol green forest",
- "dek": "A tall load can tip a truck over in a bend. I trained a neural network to see that coming, worked out how far it can be trusted, and let it choose the speed.",
- "figures": [
-  {
-   "value": "{overBounds}",
-   "label": "of {roads} winding roads where the guard went over its limit. Every trailer had a different load"
-  },
-  {
-   "value": "{overTextbook}",
-   "label": "of the same roads where the textbook formula went over the limit. It tipped the truck on {tippedTextbook} of them"
-  },
-  {
-   "value": "{held}",
-   "label": "of the forecasts on new roads stay inside the 95% band for all 5 seconds"
-  },
-  {
-   "value": "{decision} ms",
-   "label": "to compare 8 pedal positions over the next 5 seconds"
-  }
- ],
- "forecastIntro": "Set the steering, the speed and the pedal. The network says how much weight will move to one side of the truck over the next 5 seconds. Then the truck drives, and you see if that was right.",
- "forecastNote": "At 100% all wheels on one side are in the air. The guard's limit is 80%. The band was made for normal bends, so sudden hard steering can leave it.",
- "roadIntro": "Pick how high the load is stacked and drive the truck through the bends without going over the limit. It steers by itself, and you set the speed. Then let the formula or the network work the pedals and compare.",
- "roadNote": "The mark in the bar is the limit of 80%. Nobody tells the guard how high the load is. It plans for a high one at first and finds out from how the truck leans. The network learned from loads up to 2.6 m.",
- "story": [
-  {
-   "heading": "The Problem",
-   "text": "In a bend, weight moves to the outer wheels. If all of it does, the truck tips over. How soon depends on the load, the springs, the tires and the trailer, and the driver cannot feel the trailer lift."
-  },
-  {
-   "heading": "The Truck",
-   "text": "I wrote a simulated truck with a trailer that leans, folds and slides. It stands in for a measured one. The network only sees what sensors would report, with their errors."
-  },
-  {
-   "heading": "The Network",
-   "text": "Five small networks learned from {hours} hours of driving with loads of all heights. They practiced to predict 3 seconds in a row, so small errors do not grow. I wrote the training code myself in Julia."
-  },
-  {
-   "heading": "The Band",
-   "text": "Drives that the networks never saw show how wrong they are. From that comes a band that holds a whole forecast 95% of the time, for driving like that."
-  },
-  {
-   "heading": "The Guard",
-   "text": "Ten times a second it tries 8 pedal positions on the network and picks the fastest one that stays under the limit, band included. On the way it finds out how high the load is, from how the truck leans."
-  }
- ],
- "section": [
-  "The empty tractor weighs 8.5 tonnes and the loaded trailer {lightest} to {heaviest}. The numbers are typical, and none come from a single maker."
- ],
- "sectionLabels": [
-  [
-   "tractor",
-   "A tractor that leans on its own springs"
+  "summary": "A neural network that predicts how close a loaded truck is to rolling over, and a speed controller that kept it within a safe limit on all of {roads} winding roads.",
+  "coverAlt": "A truck with an orange cab and a white trailer on a winding road through a petrol green forest",
+  "dek": "A tall load can make a truck roll over in a bend. I trained a neural network to predict that a few seconds ahead, measured how accurate it is, and used it to control the truck's speed.",
+  "figures": [
+    {
+      "value": "{overBounds}",
+      "label": "of {roads} winding roads where the controller went over its limit. Every trailer had a different load"
+    },
+    {
+      "value": "{overTextbook}",
+      "label": "of the same roads where the standard textbook formula went over the limit. It rolled the truck over on {tippedTextbook} of them"
+    },
+    {
+      "value": "{held}",
+      "label": "of the predictions on new roads stay inside the 95% range for all 5 seconds"
+    },
+    {
+      "value": "{decision} ms",
+      "label": "to compare 8 pedal positions over the next 5 seconds"
+    }
   ],
-  [
-   "trailer",
-   "A trailer with its load's center {lowest} to {highest} m high"
+  "forecastIntro": "Set the steering, the speed and the pedal. The network predicts how much weight moves to one side of the truck over the next 5 seconds. Then the truck drives, and you can compare.",
+  "forecastNote": "At 100% all wheels on one side are off the ground. The controller's limit is 80%. The range was measured for normal bends, so sudden hard steering can go outside it.",
+  "roadIntro": "Pick how high the load is stacked and drive the truck through the bends without going over the limit. It steers by itself, and you set the speed. Then let the formula or the neural network control the speed and compare.",
+  "roadNote": "The mark in the bar is the limit of 80%. The controller is not told how high the load is. It assumes a high load at first and then estimates the height from how much the truck leans. The network was trained with loads up to 2.6 m high.",
+  "story": [
+    {
+      "heading": "The Problem",
+      "text": "In a bend, weight shifts to the outer wheels. If all of it shifts, the truck rolls over. How soon depends on the load, the springs, the tires and the trailer, and the driver cannot feel the trailer lift."
+    },
+    {
+      "heading": "The Truck",
+      "text": "I wrote a simulated truck with a trailer that leans, bends at the hitch and slides. It takes the place of a measured truck. The network only gets what sensors would report, with their errors."
+    },
+    {
+      "heading": "The Network",
+      "text": "Five small networks were trained on {hours} hours of simulated driving with loads of all heights. They were trained to predict 3 seconds in a row, so small errors do not build up. I wrote the training code in Julia."
+    },
+    {
+      "heading": "The Error Range",
+      "text": "I measured the prediction errors on drives that were not used in training. From them I calculated a range that contains the whole prediction 95% of the time, for similar driving."
+    },
+    {
+      "heading": "The Controller",
+      "text": "Ten times a second the controller tests 8 pedal positions with the network and picks the fastest one that stays under the limit, including the error range. While driving, it estimates the height of the load from how much the truck leans."
+    }
   ],
-  [
-   "hitch",
-   "A hitch that folds and passes the lean on"
+  "section": [
+    "The empty tractor weighs 8.5 tonnes and the loaded trailer {lightest} to {heaviest}. The numbers are typical, and none come from a single maker."
   ],
-  [
-   "tires",
-   "Tires that slide when they are asked for too much"
+  "sectionLabels": [
+    [
+      "tractor",
+      "A tractor that leans on its own springs"
+    ],
+    [
+      "trailer",
+      "A trailer with its load's center {lowest} to {highest} m high"
+    ],
+    [
+      "hitch",
+      "A hitch that bends and carries the lean over to the tractor"
+    ],
+    [
+      "tires",
+      "Tires that slide when they reach their grip limit"
+    ],
+    [
+      "sensors",
+      "Sensors for speed, turn rate, hitch angle and lean"
+    ]
   ],
-  [
-   "sensors",
-   "Sensors for speed, turning, fold and lean"
-  ]
- ],
- "results": [
-  {
-   "short": "The guards",
-   "heading": "Knowing the Load Matters",
-   "chart": "@guards",
-   "text": [
-    "Each guard drove the same {roads} roads, each time with another load. All of them know its weight, but not how high it is stacked.",
-    "If the guard takes every load to be of average height, it goes over the limit on {overAverage} of the roads. If it finds out the height while driving, that falls to {overBounds}, and it is {speedCost} than a guard that is told the height."
-   ]
-  },
-  {
-   "short": "Forecasts",
-   "heading": "Better Than the Formula",
-   "chart": "@accuracy",
-   "text": [
-    "This is the average miss of a forecast, by how far it looks ahead, on roads that a guard drove. The formula takes the load to be of average height.",
-    "After 2 seconds the network is off by {networkMiss} points and the formula by {formulaMiss}. The formula cannot know that a truck keeps leaning after the wheel turns back."
-   ]
-  },
-  {
-   "short": "Promises",
-   "heading": "The Promise Holds",
-   "chart": "@promises",
-   "text": [
-    "I asked for bands that hold different shares of the forecasts, and counted on {checks} new drives. All of them held as many as promised, within {promiseMiss} points.",
-    "The promise is only for driving like the guard's. Reckless drivers turn the wheel suddenly. For them the same band holds only {reckless} of the forecasts."
-   ]
-  },
-  {
-   "short": "Finding out",
-   "heading": "How the Truck Leans Shows How High the Load Is",
-   "chart": "@beliefs",
-   "text": [
-    "A high load leans further in the same bend. The guard drives the last second again on the network, once for every height the load could have, and keeps the heights that explain what its sensors saw.",
-    "At first it plans for the highest load. After 20 seconds it plans for {beliefRoom} cm more than the load has on average, and on {beliefAbove} of the roads it does not plan for too little."
-   ]
-  },
-  {
-   "short": "High loads",
-   "heading": "Even Higher Than It Ever Learned",
-   "chart": "@loads",
-   "text": [
-    "These are heavy loads of every height. A guard that takes them to be of average height fails from {averageFails} m on.",
-    "The guard that finds out the height stays under the limit for all of them, also at {beyond} m, higher than any load that the network learned from. It drives slower when it has to."
-   ]
-  },
-  {
-   "short": "Less data",
-   "heading": "{enoughMinutes} Minutes Are Enough",
-   "chart": "@data",
-   "text": [
-    "I trained smaller versions on fewer drives and tested them on new ones, given what the driver did with the wheel and pedals.",
-    "With {enoughMinutes} minutes of driving the average miss falls from {fewMiss} to {enoughMiss} points. {manyHours} hours give {manyMiss}, so more of the same driving does not help."
-   ]
-  },
-  {
-   "short": "Speed",
-   "heading": "Is a Network Even Needed?",
-   "chart": "@timing",
-   "text": [
-    "One decision takes {decision} ms with all five networks. With the exact equations of my simulated truck the same look ahead takes {exact} ms.",
-    "So speed is not the reason to use a network here. The reason is that nobody has exact equations for a truck on the road, but everybody can record it."
-   ]
-  }
- ],
- "log": [
-  {
-   "title": "The Guard Stopped the Truck",
-   "symptom": "With the band, the first guard drove at walking speed.",
-   "cause": "I had measured the band on reckless drives, where some trucks nearly tip and the forecasts are far off.",
-   "fix": "The band now comes from drives by the guard itself, which is what it is used for."
-  },
-  {
-   "title": "The Truck Left Its Lane",
-   "symptom": "In hard bends the truck drifted 3 m to the side.",
-   "cause": "My driver ignored that tires slide a little at speed.",
-   "fix": "I searched for better steering, and the drift fell to under a meter."
-  },
-  {
-   "title": "Promises That Fell Short",
-   "symptom": "A band that should hold 50% of new forecasts held only 41%.",
-   "cause": "I had set it with only 200 drives, which is too few.",
-   "fix": "With 1600 drives every band holds what it promises, within {promiseMiss} points."
-  },
-  {
-   "title": "A Higher Load Tipped the Guard",
-   "symptom": "With a load stacked 30 cm higher, the guard went over the limit on every road.",
-   "cause": "It had only ever learned one load, and a band made for that load does not cover another.",
-   "fix": "The network now learns with loads of all heights, and the guard finds out which one it has."
-  }
- ],
- "testIntro": "{testCount} automated checks run in about {testSeconds} s. These are the main ones.",
- "tests": [
-  "The axles carry exactly the weight of the truck.",
-  "Left and right bends give the same result.",
-  "A slow bend agrees with the formula for a stiff block.",
-  "My solver for the truck agrees with a precise one from the SciML library.",
-  "The guard finds the height of a load that it was not told.",
-  "Slopes for training match small changes of the network.",
-  "The network learns a simple truck with a known answer.",
-  "Bands that should hold 90% of new errors do so.",
-  "The guard brakes before a bend and not on a straight."
- ],
- "notes": [
-  {
-   "heading": "Where the Numbers Come From",
-   "text": "A script reads every number on this page from saved study results. The truck, network and guard on this page run in your browser and are checked against the Julia code."
-  },
-  {
-   "heading": "What the Band Means",
-   "text": "It holds for new drives of the same kind as those it was measured on. It is a statement about chance, so 1 forecast in 20 may leave it."
-  },
-  {
-   "heading": "What Is Left Out",
-   "text": "No measured truck was used. The road is flat and dry, the load does not move, and the guard knows the road ahead and the weight of its load."
-  },
-  {
-   "heading": "References",
-   "text": "Lei and others (2018), distribution-free prediction. Kingma and Ba (2015), Adam. Lakshminarayanan and others (2017), deep ensembles."
-  }
- ],
- "run": "# From the repository folder\njulia -t auto --project=. -e 'using Pkg; Pkg.test()'\n\n# Training and every study, about 2 hours\njulia -t auto --project=. scripts/run_study.jl\n\n# One study with the saved network\njulia -t auto --project=. scripts/run_study.jl guards\n\n# Then, for this page's data\npython3 tools/export_web_data.py <site page folder> <site projects.json>"
+  "results": [
+    {
+      "short": "Controllers",
+      "heading": "Estimating the Load Height Matters",
+      "chart": "@guards",
+      "text": [
+        "Each controller drove the same {roads} roads, each time with a different load. All of them know its weight, but not how high it is stacked.",
+        "A controller that assumes an average load height goes over the limit on {overAverage} of the roads. One that estimates the height while driving goes over on {overBounds}, and is only {speedCost} than one that is told the height."
+      ]
+    },
+    {
+      "short": "Predictions",
+      "heading": "More Accurate Than the Formula",
+      "chart": "@accuracy",
+      "text": [
+        "This is the average prediction error for each look-ahead time. The formula assumes an average load height.",
+        "After 2 seconds the network is off by {networkMiss} points and the formula by {formulaMiss}. The formula leaves out that a truck keeps leaning after the wheel turns back."
+      ]
+    },
+    {
+      "short": "Error range",
+      "heading": "The Error Range Is Reliable",
+      "chart": "@promises",
+      "text": [
+        "I set ranges that should contain different shares of the predictions and checked them on {checks} new drives. All of them were within {promiseMiss} points of their target.",
+        "This only holds for driving like the controller's. With reckless drivers who turn the wheel suddenly, the same range contains only {reckless} of the predictions."
+      ]
+    },
+    {
+      "short": "Estimating",
+      "heading": "Estimating the Load Height From the Lean",
+      "chart": "@beliefs",
+      "text": [
+        "A higher load leans further in the same bend. The controller simulates the last second again for every possible load height and keeps the heights that match the sensors.",
+        "At first it assumes the highest load. After 20 seconds its estimate is {beliefRoom} cm above the actual height on average, and on {beliefAbove} of the roads it is never too low."
+      ]
+    },
+    {
+      "short": "High loads",
+      "heading": "Loads Higher Than in Training",
+      "chart": "@loads",
+      "text": [
+        "These are heavy loads of every height. A controller that assumes an average height fails from {averageFails} m on.",
+        "The controller that estimates the height stays under the limit for all of them, even at {beyond} m, which is higher than any load in training. It drives slower when it has to."
+      ]
+    },
+    {
+      "short": "Less data",
+      "heading": "{enoughMinutes} Minutes of Data Are Enough",
+      "chart": "@data",
+      "text": [
+        "I trained smaller versions on fewer drives and tested them on new ones.",
+        "With {enoughMinutes} minutes of driving the average error falls from {fewMiss} to {enoughMiss} points. {manyHours} hours give {manyMiss}, so more of the same driving does not help."
+      ]
+    },
+    {
+      "short": "Speed",
+      "heading": "Why Use a Neural Network",
+      "chart": "@timing",
+      "text": [
+        "One decision takes {decision} ms with all five networks. With the exact equations of my simulated truck, the same prediction takes {exact} ms.",
+        "Speed is not the main reason to use a network here. For a truck on the road, nobody has exact equations, but anyone can record its driving."
+      ]
+    }
+  ],
+  "log": [
+    {
+      "title": "The Controller Drove Too Slowly",
+      "symptom": "With the error range included, the first controller drove at walking speed.",
+      "cause": "I had measured the range on reckless drives, where some trucks nearly roll over and the predictions are far off.",
+      "fix": "The range now comes from drives by the controller itself, which is how it is used."
+    },
+    {
+      "title": "The Truck Left Its Lane",
+      "symptom": "In hard bends the truck drifted 3 m to the side.",
+      "cause": "My steering model ignored that tires slide a little at speed.",
+      "fix": "I tuned the steering for that, and the drift fell to under a meter."
+    },
+    {
+      "title": "The Error Range Was Too Small",
+      "symptom": "A range that should contain 50% of new predictions contained only 41%.",
+      "cause": "I had set it with only 200 drives, which is too few.",
+      "fix": "With 1600 drives every range is within {promiseMiss} points of its target."
+    },
+    {
+      "title": "A Higher Load Broke the Controller",
+      "symptom": "With a load stacked 30 cm higher, the controller went over the limit on every road.",
+      "cause": "The network had only been trained with one load, and its error range did not cover others.",
+      "fix": "The network is now trained with loads of all heights, and the controller estimates which one it has."
+    }
+  ],
+  "testIntro": "{testCount} automated checks run in about {testSeconds} s. These are the main ones.",
+  "tests": [
+    "The axles carry exactly the weight of the truck.",
+    "Left and right bends give the same result.",
+    "A slow bend agrees with the formula for a stiff block.",
+    "My solver for the truck agrees with a precise one from the SciML library.",
+    "The guard finds the height of a load that it was not told.",
+    "Slopes for training match small changes of the network.",
+    "The network learns a simple truck with a known answer.",
+    "Bands that should hold 90% of new errors do so.",
+    "The guard brakes before a bend and not on a straight."
+  ],
+  "notes": [
+    {
+      "heading": "Where the Numbers Come From",
+      "text": "A script reads every number on this page from saved study results. The truck, network and controller on this page run in your browser and are checked against the Julia code."
+    },
+    {
+      "heading": "What the 95% Range Means",
+      "text": "It applies to new drives of the same kind as those it was measured on. By design, about 1 prediction in 20 falls outside it."
+    },
+    {
+      "heading": "What Is Left Out",
+      "text": "No measured truck was used. The road is flat and dry, the load does not move, and the controller knows the road ahead and the weight of its load."
+    },
+    {
+      "heading": "References",
+      "text": "Lei and others (2018), distribution-free prediction. Kingma and Ba (2015), Adam. Lakshminarayanan and others (2017), deep ensembles."
+    }
+  ],
+  "run": "# From the repository folder\njulia -t auto --project=. -e 'using Pkg; Pkg.test()'\n\n# Training and every study, about 2 hours\njulia -t auto --project=. scripts/run_study.jl\n\n# One study with the saved network\njulia -t auto --project=. scripts/run_study.jl guards\n\n# Then, for this page's data\npython3 tools/export_web_data.py <site page folder> <site projects.json>"
 }
